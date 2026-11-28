@@ -207,3 +207,7 @@ svg { display: block; }
 .page .tag, .page .meta { display: block; font-size: 14px; font-weight: 600; color: var(--red-2); margin-bottom: 10px; }
 .page .meta { color: var(--faint); font-weight: 500; margin: 10px 0 0; }
 .page .intro { margin-top: 14px; color: var(--muted); font-size: 19px; }
+
+.page ol { margin: 10px 0 0 22px; display: grid; gap: 8px; }
+.page ol li { padding-left: 4px; }
+.page ol + p { margin-top: 14px; }

@@ -41,7 +41,7 @@
       calcTitle: 'Protein and calorie calculator', calcText: 'Find out in seconds how much protein and how many calories you need for your goal.', calcBtn: 'Open the calculator',
       finalTitle: 'No myths. No shortcuts.', finalText: 'Open the app now and do your first workout today. It’s free.',
       footAbout: 'The app for natural training: your plan, your rank and your coach.',
-      footApp: 'App', footSite: 'Site', footContact: 'Contact', footPrivacy: 'Privacy', footTerms: 'Terms',
+      footApp: 'App', footSite: 'Site', footContact: 'Contact', footPrivacy: 'Privacy', footTerms: 'Terms', footDelete: 'Delete account',
       footNote: 'Informational content about training. It does not replace advice from a doctor or a certified trainer.',
       lang: 'Español'
     },
@@ -78,7 +78,7 @@
       calcTitle: 'Calculadora de proteína y calorías', calcText: 'Descubre en segundos cuánta proteína y cuántas calorías necesitas para tu meta.', calcBtn: 'Abrir la calculadora',
       finalTitle: 'Sin mitos. Sin atajos.', finalText: 'Abre la app y haz tu primer entrenamiento hoy. Es gratis.',
       footAbout: 'La app para entrenar natural: tu plan, tu rango y tu coach.',
-      footApp: 'App', footSite: 'Sitio', footContact: 'Contacto', footPrivacy: 'Privacidad', footTerms: 'Condiciones',
+      footApp: 'App', footSite: 'Sitio', footContact: 'Contacto', footPrivacy: 'Privacidad', footTerms: 'Condiciones', footDelete: 'Borrar cuenta',
       footNote: 'Contenido informativo sobre entrenamiento. No reemplaza el consejo de un médico o de un entrenador certificado.',
       lang: 'English'
     }
@@ -91,8 +91,11 @@
     return /^es\b/i.test(navigator.language || '') ? 'es' : 'en';
   }
   var lang = pick();
+  var orig = {};
+  document.querySelectorAll('[data-i]').forEach(function (el) { var k = el.getAttribute('data-i'); if (!(k in orig)) orig[k] = el.innerHTML; });
+  document.querySelectorAll('[data-i-ph]').forEach(function (el) { var k = el.getAttribute('data-i-ph'); if (!(k in orig)) orig[k] = el.placeholder; });
   function apply() {
-    var words = Object.assign({}, T[lang], window.ES_WORDS[lang]);
+    var words = Object.assign({}, orig, T[lang], window.ES_WORDS[lang]);
     document.documentElement.lang = lang;
     document.querySelectorAll('[data-i]').forEach(function (el) { var v = words[el.getAttribute('data-i')]; if (v != null) el.innerHTML = v; });
     document.querySelectorAll('[data-shot]').forEach(function (img) { img.src = 'img/' + img.getAttribute('data-shot') + '-' + lang + '.webp'; });
