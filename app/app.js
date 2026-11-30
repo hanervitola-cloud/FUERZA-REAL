@@ -12,6 +12,7 @@ import { buildPlan as makePlan, autoSplit, timesPerWeek, SPLITS, BLOCK_WEEKS } f
 import { QUOTES, PROGRESS_QUOTES, personalQuotes } from './quotes.js';
 import { coachReply, SUGGEST, QUICK } from './coach.js';
 import * as net from './net.js';
+import { initGlass, placeLens } from './glass.js';
 import { CHALLENGES as CAM_CHALLENGES, challengeById, ruleOf, Counter, loadPose, detect, openCamera, stopCamera, drawPose, drawPoseOn } from './repcount.js';
 
 const KEY = 'es-app-v1';
@@ -253,19 +254,38 @@ function toast(msg) {
 }
 let restSheetOpen = false;
 let sheetFn = null; // the open sheet's live calculator, if it has one
+// A sheet slides up; closing slides it back down before it hides.
+let sheetT = 0;
+const sheetShown = () => { const sh = $('#sheet'); return !sh.hidden && !sh.classList.contains('closing'); };
 function openSheet(html) {
-  const sh = $('#sheet');
+  const sh = $('#sheet'), sc = $('#scrim');
   sheetFn = null;
+  if (!sheetShown()) {
+    clearTimeout(sheetT);
+    sh.classList.remove('closing', 'opened', 'dragging');
+    sc.classList.remove('closing');
+    sh.style.transform = ''; sc.style.opacity = '';
+    sheetT = setTimeout(() => sh.classList.add('opened'), 560); // after the slide-up, a pull-down springs back
+  }
   sh.innerHTML = `<div class="grab"></div><button class="icon-btn close" data-act="close-sheet" aria-label="${t('close')}">${I.close}</button>${html}`;
   sh.hidden = false;
-  $('#scrim').hidden = false;
+  sc.hidden = false;
   sh.scrollTop = 0;
   return sh;
 }
 function closeSheet() {
-  $('#sheet').hidden = true;
-  $('#scrim').hidden = true;
+  const sh = $('#sheet'), sc = $('#scrim');
   restSheetOpen = false;
+  if (sh.hidden || sh.classList.contains('closing')) return;
+  const done = () => {
+    sh.hidden = true; sc.hidden = true;
+    sh.classList.remove('closing', 'opened', 'dragging'); sc.classList.remove('closing');
+    sh.style.transform = ''; sc.style.opacity = '';
+  };
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches && !document.documentElement.classList.contains('force-motion')) { done(); return; }
+  sh.classList.add('closing'); sc.classList.add('closing');
+  clearTimeout(sheetT);
+  sheetT = setTimeout(done, 300);
 }
 function dismissSheet() {
   if (restSheetOpen && rest.iv) { restSheetOpen = false; closeSheet(); tickRest(); } else closeSheet();
@@ -500,19 +520,24 @@ window.addEventListener('hashchange', () => {
   if (takeChallengeLink() && S.profile) { current = 'vs'; render(); return; }
   const v = location.hash.slice(1);
   if (!Object.hasOwn(VIEWS, v)) return;
-  if (!$('#sheet').hidden) dismissSheet();
+  if (sheetShown()) dismissSheet();
   current = v;
   render();
 });
 
 function render() {
   if (!S.profile) return; // still in the first-time questions
-  $('#tabs').innerHTML = TABS.map(([id, label, icon]) => id === 'build'
+  const bar = $('#tabs');
+  bar.querySelectorAll('.tab').forEach((b) => b.remove());
+  bar.insertAdjacentHTML('beforeend', TABS.map(([id, label, icon]) => id === 'build'
     ? `<button class="tab tab-main" type="button" data-act="builder"><span class="tab-fab">${icon}</span><span>${t('fabLabel')}</span></button>`
-    : `<button class="tab" type="button" data-act="go" data-v="${id}" ${tabOf(current) === id ? 'aria-current="page"' : ''}>${icon}<span>${t(label)}</span></button>`).join('');
-  const fresh = current !== lastView;
+    : `<button class="tab" type="button" data-act="go" data-v="${id}" ${tabOf(current) === id ? 'aria-current="page"' : ''}>${icon}<span>${t(label)}</span></button>`).join(''));
+  placeLens();
+  const fresh = current !== lastView, order = TABS.map((x) => x[0]);
+  const from = order.indexOf(tabOf(lastView)), to = order.indexOf(tabOf(current));
+  const dir = from < 0 || to < 0 ? 0 : Math.sign(to - from);
   lastView = current;
-  $('#main').innerHTML = `<div class="view v-${current}${fresh ? ' enter' : ''}">${VIEWS[current]()}</div>`;
+  $('#main').innerHTML = `<div class="view v-${current}${fresh ? ' enter' : ''}" style="--dx:${dir * 26}px;--dy:${dir ? 0 : 10}px">${VIEWS[current]()}</div>`;
   window.scrollTo(0, 0);
   if (current === 'rank' && progTab === 'body') loadPhotos();
   if (current === 'friends' || (current === 'vs' && vsTab === 'friends')) loadFriends();
@@ -1147,6 +1172,7 @@ woEl.addEventListener('click', (e) => {
     save();
     updateElapsed();
     if (simple) renderWorkout();
+    if (s.done) { const ck = document.querySelector(`#workout .set[data-i="${i}"][data-j="${j}"] .check`); if (ck) ck.classList.add('pop'); }
     const all = a.exercises.flatMap((x) => x.sets), nxt = a.exercises[i + 1], card = simple ? null : row.closest('.wo-ex');
     if (card && s.done && ex.sets.every((x) => x.done) && !card.querySelector('.feel')) card.insertAdjacentHTML('beforeend', feelHtml(i));
     if (card && !s.done) { const fe = card.querySelector('.feel'); if (fe) fe.remove(); }
@@ -1737,7 +1763,7 @@ function showPlan() {
     <div class="plan-prev">${prev.days.map((d) => `<div><b>${esc(dayName(d))}</b><small>${t('nExShort', { n: d.items.length })} · ${t('aboutMin', { n: d.items.length * 9 })}</small><span>${d.items.map(([id]) => esc(exName(id))).join(' · ')}</span></div>`).join('')}</div>
     <button class="btn btn-primary btn-block" style="margin-top:16px" data-act="plan-save">${t('planSave')}</button>`;
   const box = $('#planSheet');
-  if (box && !$('#sheet').hidden) box.innerHTML = html; else openSheet(`<div id="planSheet">${html}</div>`);
+  if (box && sheetShown()) box.innerHTML = html; else openSheet(`<div id="planSheet">${html}</div>`);
 }
 
 // ---------- My routines ----------
@@ -2547,6 +2573,7 @@ function playRankUp(from, to) {
 }
 
 // ---------- Global actions ----------
+initGlass({ dismiss: () => dismissSheet() });
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-act]');
   if (!b) return;
@@ -2734,7 +2761,7 @@ document.getElementById('sheet').addEventListener('click', (e) => {
   else if (v === '+15' || v === '-15') { rest.end += (v === '+15' ? 15 : -15) * 1000; rest.total = Math.max(rest.total, Math.ceil((rest.end - Date.now()) / 1000)); tickRest(); }
   else { rest.total = +v; rest.end = Date.now() + +v * 1000; tickRest(); }
 });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#sheet').hidden) dismissSheet(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && sheetShown()) dismissSheet(); });
 document.addEventListener('change', (e) => {
   if (e.target.id === 'importFile') { importData(e.target.files[0]); return; }
   if (e.target.id === 'photoFile') { addPhoto(e.target.files[0]); e.target.value = ''; return; }
@@ -3904,7 +3931,7 @@ function showFoods() {
     <div class="split" style="margin-top:14px"><button class="btn btn-sm" data-act="food-add" data-v="-10">−10 g</button><button class="btn btn-sm" data-act="water-add" data-v="-1">−1 ${t('foodGlass')}</button></div>
     ${mealsHtml()}`;
   const box = $('#foodSheet');
-  if (box && !$('#sheet').hidden) box.innerHTML = html; else openSheet(`<div id="foodSheet">${html}</div>`);
+  if (box && sheetShown()) box.innerHTML = html; else openSheet(`<div id="foodSheet">${html}</div>`);
 }
 
 // ---------- Progress photos (only on this phone, in its own storage) ----------
@@ -3985,7 +4012,7 @@ async function comparePhotos() {
     <button class="btn btn-primary btn-block" style="margin-top:16px" data-act="ba-share">${I.share}${t('baShare')}</button>
     <p class="muted small" style="margin-top:10px">${t('baNote')}</p>`;
   const box = $('#baSheet');
-  if (box && !$('#sheet').hidden) box.innerHTML = html; else openSheet(`<div id="baSheet">${html}</div>`);
+  if (box && sheetShown()) box.innerHTML = html; else openSheet(`<div id="baSheet">${html}</div>`);
   sheetFn = () => { const r = $('#cmpRange'), top = $('#cmpTop'); if (r && top) top.style.clipPath = `inset(0 0 0 ${r.value}%)`; };
   sheetFn();
 }

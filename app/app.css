@@ -1795,3 +1795,98 @@ body::before,.onboard::before,.workout::before,.builder::before{display:none}
 .times .time:last-child:nth-child(odd){grid-column:1/-1}
 .wo-mode{margin-left:auto;flex:0 0 auto;font-size:13px;font-weight:600;color:var(--red);padding:2px 0 2px 10px;white-space:nowrap}
 .sset:not(.done) .check svg{opacity:.3;stroke:var(--muted)}
+
+/* ---------- Liquid glass (iOS style): see-through bars and sheets, a bubble under your finger ---------- */
+@property --glow{syntax:'<number>';inherits:false;initial-value:0}
+:root{--spring:cubic-bezier(.3,1.45,.5,1);--ease-out:cubic-bezier(.16,1,.3,1);
+  --lg-bar:rgba(30,30,34,.46);--lg-sheet:rgba(30,30,34,.7);--lg-card:rgba(255,255,255,.075);--lg-card-2:rgba(255,255,255,.11);
+  --lg-rim:rgba(255,255,255,.17);--lg-rim-2:rgba(255,255,255,.06);--lg-shadow:0 14px 36px rgba(0,0,0,.42);
+  --lg-bubble:rgba(255,255,255,.16);--lg-amb-1:rgba(var(--acc),.2);--lg-amb-2:rgba(94,92,230,.16);--lg-amb-3:rgba(255,138,64,.08)}
+:root[data-theme="light"]{--lg-bar:rgba(255,255,255,.56);--lg-sheet:rgba(250,250,252,.76);--lg-card:rgba(255,255,255,.7);--lg-card-2:rgba(118,118,128,.12);
+  --lg-rim:rgba(255,255,255,.95);--lg-rim-2:rgba(0,0,0,.05);--lg-shadow:0 12px 32px rgba(0,0,0,.14);--lg-bubble:rgba(255,255,255,.55);
+  --lg-amb-1:rgba(var(--acc),.14);--lg-amb-2:rgba(94,92,230,.12);--lg-amb-3:rgba(255,159,10,.1)}
+@media (prefers-color-scheme:light){:root[data-theme="auto"]{--lg-bar:rgba(255,255,255,.56);--lg-sheet:rgba(250,250,252,.76);--lg-card:rgba(255,255,255,.7);--lg-card-2:rgba(118,118,128,.12);
+  --lg-rim:rgba(255,255,255,.95);--lg-rim-2:rgba(0,0,0,.05);--lg-shadow:0 12px 32px rgba(0,0,0,.14);--lg-bubble:rgba(255,255,255,.55);
+  --lg-amb-1:rgba(var(--acc),.14);--lg-amb-2:rgba(94,92,230,.12);--lg-amb-3:rgba(255,159,10,.1)}}
+/* Soft color behind everything, so the glass has something to show through */
+body::before{display:block;content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;filter:none;animation:none;
+  background:radial-gradient(110% 55% at 0% -5%,var(--lg-amb-1),transparent 60%),radial-gradient(90% 50% at 105% 12%,var(--lg-amb-2),transparent 62%),radial-gradient(80% 45% at 50% 105%,var(--lg-amb-3),transparent 65%)}
+/* Cards: clear glass with a light edge */
+.card,.sheet .card,.opt,.tile,.place,.time,.next-card,.challenge,.build-cta,.coach,.combat-hero,.week-card,.mis-card,.food-card,.stuck,.month-btn,.prog-home,.prog-card,.sets-card,.heat,.sport-card,.hero{
+  background-color:var(--lg-card);box-shadow:inset 0 .5px 0 var(--lg-rim),inset 0 0 0 .5px var(--lg-rim-2)}
+.opt[aria-pressed="true"],.tile[aria-pressed="true"],.place[aria-pressed="true"],.time[aria-pressed="true"]{background-color:rgba(var(--acc),.12);box-shadow:inset 0 0 0 2px var(--red)}
+.ps-list{background:var(--lg-card)}
+/* Buttons: glass, the main one with a shine on top */
+.btn{background-color:var(--lg-card-2);box-shadow:inset 0 .5px 0 var(--lg-rim),inset 0 0 0 .5px var(--lg-rim-2)}
+.btn-primary{background-color:rgb(var(--acc));box-shadow:inset 0 1px 0 rgba(255,255,255,.38),inset 0 -1px 0 rgba(0,0,0,.14),0 8px 22px rgba(var(--acc),.3)}
+.btn-light{background-color:var(--text)}
+.icon-btn{background-color:var(--lg-card-2);box-shadow:inset 0 .5px 0 var(--lg-rim);-webkit-backdrop-filter:blur(18px) saturate(180%);backdrop-filter:blur(18px) saturate(180%)}
+.hero-me,.hero-chat{background-color:var(--lg-card-2);-webkit-backdrop-filter:blur(18px) saturate(180%);backdrop-filter:blur(18px) saturate(180%)}
+.chip{background-color:var(--lg-card-2)}
+.chip[aria-pressed="true"]{background-color:var(--text)}
+.seg .chip{background-color:transparent}
+.seg .chip[aria-pressed="true"]{background-color:var(--seg-on);box-shadow:inset 0 .5px 0 var(--lg-rim),0 2px 8px rgba(0,0,0,.18)}
+/* Tab bar: a floating glass capsule */
+.tabs{background:var(--lg-bar);border:0;-webkit-backdrop-filter:blur(28px) saturate(190%);backdrop-filter:blur(28px) saturate(190%);
+  box-shadow:inset 0 1px 0 var(--lg-rim),inset 0 0 0 .5px var(--lg-rim-2),var(--lg-shadow);touch-action:none}
+.tab{z-index:1;transition:color .25s}
+.tab svg,.tab span{transition:transform .4s var(--spring)}
+.tab[aria-current="page"]::before{display:none}
+.tab-lens{position:absolute;left:0;top:6px;bottom:6px;width:60px;border-radius:999px;pointer-events:none;z-index:0;opacity:0;
+  background:rgba(var(--acc),.15);box-shadow:inset 0 .5px 0 rgba(255,255,255,.16);
+  transition:translate .55s var(--spring),scale .45s var(--spring),width .3s var(--ease-out),background-color .25s,box-shadow .3s,opacity .2s}
+.tab-lens.no-anim{transition:none}
+.tabs.touching .tab-lens{z-index:2;scale:1.2 1.3;background:var(--lg-bubble);
+  -webkit-backdrop-filter:blur(2px) saturate(180%) brightness(1.12);backdrop-filter:blur(2px) saturate(180%) brightness(1.12);
+  box-shadow:inset 0 1px 1px rgba(255,255,255,.6),inset 0 -1px 2px rgba(255,255,255,.2),inset 0 0 14px rgba(255,255,255,.1),0 10px 26px rgba(0,0,0,.3)}
+.tabs.dragging .tab-lens{transition:translate .1s linear,scale .45s var(--spring),background-color .25s,box-shadow .3s,opacity .2s}
+.tabs.touching .tab.under{color:var(--text)}
+.tabs.touching .tab.under svg{transform:scale(1.14)}
+.tab-fab{transition:transform .45s var(--spring),box-shadow .3s}
+/* Sheets: frosted glass that slides up; pull down to close */
+.scrim{background:rgba(0,0,0,.3);animation:fade .3s both}
+.scrim.closing{animation:scrimOut .28s ease forwards}
+.sheet{background:var(--lg-sheet);-webkit-backdrop-filter:blur(40px) saturate(190%);backdrop-filter:blur(40px) saturate(190%);
+  box-shadow:inset 0 1px 0 var(--lg-rim),0 -12px 40px rgba(0,0,0,.22);border-radius:32px 32px 0 0;animation:sheetUp .55s var(--ease-out) both}
+.sheet.opened{animation:none;transition:transform .5s var(--spring)}
+.sheet.dragging{animation:none;transition:none}
+.sheet.closing{animation:sheetDown .3s cubic-bezier(.4,0,.9,.6) forwards;pointer-events:none}
+.grab{width:38px;background:rgba(var(--ink),.28)}
+@keyframes sheetUp{from{transform:translateY(100%)}to{transform:none}}
+@keyframes sheetDown{to{transform:translateY(104%)}}
+@keyframes scrimOut{to{opacity:0}}
+/* Toasts: a glass pill that springs in */
+.toast{background:var(--lg-sheet);color:var(--text);-webkit-backdrop-filter:blur(30px) saturate(190%);backdrop-filter:blur(30px) saturate(190%);
+  box-shadow:inset 0 .5px 0 var(--lg-rim),var(--lg-shadow);border-radius:99px;padding:12px 20px;transform:translate(-50%,18px) scale(.9);
+  transition:opacity .3s,transform .55s var(--spring)}
+.toast.show{transform:translate(-50%,0) scale(1)}
+/* Glass headers */
+.wo-head{background:var(--lg-bar);-webkit-backdrop-filter:blur(26px) saturate(190%);backdrop-filter:blur(26px) saturate(190%);margin:0 -16px;padding-left:16px;padding-right:16px;box-shadow:inset 0 -.5px 0 var(--lg-rim-2)}
+.chat-bar,.coach-top{background:var(--lg-bar);-webkit-backdrop-filter:blur(26px) saturate(190%);backdrop-filter:blur(26px) saturate(190%)}
+/* Screens glide in from the side of the tab you came from */
+.view:not(.enter){animation:none}
+.view.enter{animation:viewGlide .5s var(--ease-out) both}
+.view.enter>*{animation:none}
+@keyframes viewGlide{from{opacity:0;transform:translate3d(var(--dx,0),var(--dy,10px),0);filter:blur(6px)}to{opacity:1;transform:none;filter:none}}
+/* Press: light blooms where your finger is; hold it and it grows into a bubble */
+:is(.btn,.icon-btn,.chip,.check,.st-btn,.sval,.card-tap,.lib-item,.tile-h,.vs-tile,.food-item,.sport-card,.time,.place,.opt,.tile,.card).is-pressed,
+:is(.btn,.icon-btn,.chip,.check,.st-btn,.sval,.card-tap,.lib-item,.tile-h,.vs-tile,.food-item,.sport-card,.time,.place,.opt,.tile,.card).was-pressed{
+  background-image:radial-gradient(circle 150px at var(--px,50%) var(--py,50%),rgba(var(--ink),calc(var(--glow) * .15)),transparent)}
+.btn-primary.is-pressed,.btn-primary.was-pressed{background-image:radial-gradient(circle 150px at var(--px,50%) var(--py,50%),rgba(255,255,255,calc(var(--glow) * .3)),transparent)}
+.is-pressed{--glow:1;transition:transform .32s var(--spring),--glow .12s ease,box-shadow .3s var(--ease-out),background-color .2s,color .2s}
+.was-pressed{transition:transform .55s var(--spring),--glow .45s ease,box-shadow .45s var(--ease-out),background-color .2s,color .2s}
+.lg :is(.btn,.sval,.time,.place,.opt,.tile).is-pressed{transform:scale(1.04)}
+.lg :is(.icon-btn,.chip,.check,.st-btn).is-pressed{transform:scale(1.1)}
+.lg :is(.card-tap,.lib-item,.tile-h,.vs-tile,.food-item,.sport-card,.card).is-pressed{transform:scale(.985)}
+.lg :is(.btn,.sval,.time,.place,.opt,.tile).is-held{transform:scale(1.08);box-shadow:inset 0 1px 1px rgba(255,255,255,.4),0 0 0 6px rgba(var(--ink),.07),0 16px 34px rgba(0,0,0,.3)}
+.lg :is(.icon-btn,.chip,.check,.st-btn).is-held{transform:scale(1.2);box-shadow:inset 0 1px 1px rgba(255,255,255,.45),0 0 0 6px rgba(var(--ink),.08),0 12px 28px rgba(0,0,0,.3)}
+.lg .btn-primary.is-held{box-shadow:inset 0 1px 1px rgba(255,255,255,.5),0 0 0 7px rgba(var(--acc),.22),0 16px 36px rgba(var(--acc),.38)}
+.lg :is(.card-tap,.lib-item,.tile-h,.vs-tile,.food-item,.sport-card,.card).is-held{transform:scale(1.02);box-shadow:inset 0 .5px 0 var(--lg-rim),0 0 0 1px var(--lg-rim-2),0 18px 40px rgba(0,0,0,.32)}
+.lg .tab-main.is-pressed .tab-fab{transform:scale(1.1)}
+.lg .tab-main.is-held .tab-fab{transform:scale(1.22);box-shadow:inset 0 1px 1px rgba(255,255,255,.5),0 0 0 7px rgba(var(--acc),.22),0 14px 32px rgba(var(--acc),.45)}
+button,.card-tap,a.btn{-webkit-touch-callout:none}
+.ps-foot{background:transparent;-webkit-backdrop-filter:blur(18px) saturate(180%);backdrop-filter:blur(18px) saturate(180%)}
+/* A finished set's check pops */
+.set.done .check.pop{animation:checkPop .5s var(--spring)}
+@keyframes checkPop{0%{transform:scale(.55)}60%{transform:scale(1.18)}100%{transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){html:not(.force-motion) :is(.tab-lens,.sheet,.toast,.is-pressed,.was-pressed){transition:none!important}html:not(.force-motion) :is(.sheet,.scrim,.view.enter){animation:none!important}}
