@@ -133,7 +133,7 @@ const setsFor = (n) => (S.profile && S.profile.level === 'comeback' ? Math.max(2
 const exName = (id) => exText(id, EXERCISES[id]).name;
 function nextDay() {
   const p = program();
-  const last = [...S.workouts].reverse().find((w) => p.days.some((d) => d.id === w.dayId) && w.equip === S.profile.equipment);
+  const last = [...S.workouts].reverse().find((w) => p.days.some((d) => d.id === w.dayId));
   const i = last ? (p.days.findIndex((d) => d.id === last.dayId) + 1) % p.days.length : 0;
   return p.days[i];
 }
@@ -380,7 +380,7 @@ function renderOnboard() {
       <div class="days">${[2, 3, 4, 5, 6].map((n) => `<button class="opt" type="button" data-ob="days" data-v="${n}" aria-pressed="${d.days === n}">${n}</button>`).join('')}</div>
       <p class="muted small" style="margin-top:14px">${t('obDaysNote')}</p>`,
     time: `<h1>${t('obTimeTitle')}</h1><p>${t('obTimeText')}</p>
-      <div class="times">${[30, 45, 60, 75, 90].map((m) => `<button class="time" type="button" data-ob="minutes" data-v="${m}" aria-pressed="${d.minutes === m}"><b>${m}</b><small>min</small></button>`).join('')}</div>`,
+      <div class="times">${[30, 45, 60, 75, 90].map((m) => `<button class="time" type="button" data-ob="minutes" data-v="${m}" aria-pressed="${d.minutes === m}"><b>${m === 90 ? '90+' : m}</b><small>min</small></button>`).join('')}</div>`,
     equipment: `<h1>${t('obEquipTitle')}</h1><p>${t('obEquipText')}</p>${optList(EQUIPMENT, 'equipment')}`,
     body: `<h1>${t('obBodyTitle')}</h1><p>${t('obBodyText')}</p>
       <div class="unit-toggle">${['lb', 'kg'].map((u) => `<button class="opt" type="button" data-ob="units" data-v="${u}" aria-pressed="${d.units === u}" style="justify-content:center"><b>${u}</b></button>`).join('')}</div>
@@ -1006,11 +1006,11 @@ document.getElementById('restPill').addEventListener('click', showRestSheet);
 
 // ---------- Workout logger ----------
 let woTick;
-function startWorkout(dayId) {
+function startWorkout(dayId, place) {
   if (S.active) { openWorkout(); return; }
-  const d = program().days.find((x) => x.id === dayId) || nextDay();
+  const d = place ? dayFor(dayId, place) : program().days.find((x) => x.id === dayId) || nextDay();
   S.active = {
-    dayId: d.id, name: dayName(d), equip: S.profile.equipment, start: Date.now(),
+    dayId: d.id, name: dayName(d), equip: S.profile.equipment, place: place || S.profile.equipment, start: Date.now(),
     exercises: d.items.map(([id, sets, reps]) => ({ id, target: reps, sets: Array.from({ length: setsFor(sets) }, () => ({ w: '', r: '', done: false })) })),
   };
   save();
@@ -1059,17 +1059,17 @@ function renderWorkout() {
     <header class="wo-head"><button class="icon-btn" data-wo="min" aria-label="${t('back')}">${I.back}</button>
       <div class="grow"><b style="font-size:17px">${esc(histName(a))}</b><div class="wo-time" id="woTime"></div></div>
       <button class="btn btn-sm" data-wo="rest">${I.timer}${t('rest')}</button><div class="wo-prog"><i id="woProg"></i></div></header>
-    <p class="hint-row">${I.info}<span>${t('woHint')}</span></p>
+    <p class="hint-row">${I.info}<span>${t(simpleMode() ? 'woHintSimple' : 'woHint')}</span><button class="wo-mode" data-wo="mode">${t(simpleMode() ? 'woDetail' : 'woSimpleBtn')}</button></p>
     ${a.exercises.map((ex, i) => {
       const def = EXERCISES[ex.id], prev = lastSets(ex.id), sg = suggestFor(ex);
       const ssNext = ex.ss && a.exercises[i + 1];
       return `<section class="card wo-ex${ssNext ? ' ss-a' : ''}${i && a.exercises[i - 1].ss ? ' ss-b' : ''}">${ssNext ? `<span class="ss-tag">${I.repeat}${t('ssWith', { name: esc(exName(ssNext.id)) })}</span>` : ''}
         <div class="wo-ex-top"><button class="wo-ex-name" data-wo="info" data-v="${ex.id}">${exThumb(ex.id)}<span>${esc(exName(ex.id))}</span>${I.info}</button><button class="icon-btn sm" data-wo="menu" data-i="${i}" aria-label="${t('exOptions')}">${I.more}</button></div>
         <p class="muted small">${t('target', { sets: ex.sets.length, reps: ex.target, what: t(def.timed ? 'seconds' : 'reps') })}${def.perHand ? t('oneDumbbell') : ''}</p>
-        ${suggLine(ex)}
+        ${simpleMode() ? '' : suggLine(ex)}
         ${noteLine(ex.id)}
-        <div class="sets"><div class="set head"><span>#</span><span>${t('lastShort')}</span><span style="text-align:center">${def.bw ? '' : unit()}</span><span style="text-align:center">${t(def.timed ? 'secShort' : 'repsShort')}</span><span></span></div>
-          ${ex.sets.map((_, j) => setRow(ex, i, j, prev, sg)).join('')}</div>
+        ${simpleMode() ? `<div class="sets ssets">${ex.sets.map((_, j) => setRowSimple(ex, i, j, prev, sg)).join('')}</div>` : `<div class="sets"><div class="set head"><span>#</span><span>${t('lastShort')}</span><span style="text-align:center">${def.bw ? '' : unit()}</span><span style="text-align:center">${t(def.timed ? 'secShort' : 'repsShort')}</span><span></span></div>
+          ${ex.sets.map((_, j) => setRow(ex, i, j, prev, sg)).join('')}</div>`}
         <div class="wo-ex-btns"><button class="btn btn-sm" data-wo="add" data-i="${i}">${I.plus}${t('addSet')}</button>${BARBELL.includes(ex.id) ? `<button class="btn btn-sm" data-wo="plates" data-i="${i}">${I.plates}${t('platesTool')}</button>` : ''}</div>
         ${ex.sets.length && ex.sets.every((s) => s.done) ? feelHtml(i) : ''}
       </section>`;
@@ -1104,6 +1104,8 @@ woEl.addEventListener('click', (e) => {
     const wi = row && row.querySelector('input[data-k="w"]');
     showPlates(wi ? num(wi.value || (wi.placeholder !== unit() ? wi.placeholder : '')) || '' : '');
   }
+  else if (k === 'mode') { S.woSimple = !simpleMode(); save(); renderWorkout(); }
+  else if (k === 'edit-set') { const row = b.closest('.set'); openSetEditor(+row.dataset.i, +row.dataset.j); }
   else if (k === 'feel') {
     const ex = a.exercises[+b.dataset.i], v = +b.dataset.v;
     if (!ex || ![1, 2, 3].includes(v)) return;
@@ -1118,7 +1120,12 @@ woEl.addEventListener('click', (e) => {
     unlockAudio();
     const row = b.closest('.set'), i = +row.dataset.i, j = +row.dataset.j;
     const ex = a.exercises[i], s = ex.sets[j], def = EXERCISES[ex.id];
-    if (!s.done) {
+    const simple = row.classList.contains('sset');
+    if (!s.done && simple) {
+      if (s.w === '' && !def.bw) s.w = row.dataset.w;
+      if (s.r === '') s.r = row.dataset.r;
+      if (!(num(s.r) > 0) || (!def.bw && !(num(s.w) > 0))) { s.w = def.bw ? '' : s.w; openSetEditor(i, j, true); return; }
+    } else if (!s.done) {
       const wIn = $('input[data-k="w"]', row), rIn = $('input[data-k="r"]', row);
       if (wIn && !wIn.value && wIn.placeholder !== unit()) wIn.value = wIn.placeholder;
       if (!rIn.value) rIn.value = rIn.placeholder;
@@ -1139,7 +1146,8 @@ woEl.addEventListener('click', (e) => {
     }
     save();
     updateElapsed();
-    const all = a.exercises.flatMap((x) => x.sets), nxt = a.exercises[i + 1], card = row.closest('.wo-ex');
+    if (simple) renderWorkout();
+    const all = a.exercises.flatMap((x) => x.sets), nxt = a.exercises[i + 1], card = simple ? null : row.closest('.wo-ex');
     if (card && s.done && ex.sets.every((x) => x.done) && !card.querySelector('.feel')) card.insertAdjacentHTML('beforeend', feelHtml(i));
     if (card && !s.done) { const fe = card.querySelector('.feel'); if (fe) fe.remove(); }
     // Superset: go straight to the next exercise, rest after the second one.
@@ -1250,7 +1258,7 @@ function musclesCard() {
 
 // ---------- Workout builder: muscles -> place -> time -> workout ----------
 let bd = null;
-const PER_TIME = { 20: 3, 30: 4, 45: 5, 60: 6 };
+const PER_TIME = { 20: 3, 30: 4, 45: 5, 60: 6, 90: 8 };
 const PLACE_ICON = {
   gym: '<svg viewBox="0 0 48 48"><path d="M8 18v12M14 13v22M34 13v22M40 18v12M14 24h20"/></svg>',
   dumbbells: '<svg viewBox="0 0 48 48"><path d="M10 20v8M15 16v16M33 16v16M38 20v8M15 24h18"/><path d="M6 40h36"/></svg>',
@@ -1301,7 +1309,7 @@ function renderBuilder() {
     `<h1>${t('bTitle2')}</h1>
      <div class="places">${['gym', 'dumbbells', 'bodyweight'].map((k) => `<button class="place" data-bd="place" data-v="${k}" aria-pressed="${bd.place === k}"><span class="pi">${PLACE_ICON[k]}</span><span><b>${t('place_' + k)}</b><small>${t('placeSub_' + k)}</small></span></button>`).join('')}</div>`,
     `<h1>${t('bTitle3')}</h1>
-     <div class="times">${[20, 30, 45, 60].map((m) => `<button class="time" data-bd="time" data-v="${m}" aria-pressed="${bd.time === m}"><b>${m}</b><small>min</small></button>`).join('')}</div>`,
+     <div class="times">${[20, 30, 45, 60, 90].map((m) => `<button class="time" data-bd="time" data-v="${m}" aria-pressed="${bd.time === m}"><b>${m === 90 ? '60+' : m}</b><small>min</small></button>`).join('')}</div>`,
     bd.plan && bd.plan.length ? `<div class="plan-head">${muscleMap(Object.fromEntries((bd.groups.length ? bd.groups : GROUPS).map((x) => [x, 'on'])), 'mmap-wide')}
        <h1>${esc(builderName())}</h1><p class="muted small">${t('place_' + bd.place)} · ${t('nEx', { n: bd.plan.length, m: bd.time })}</p><button class="btn btn-sm" data-bd="save" style="margin-top:10px">${I.bookmark}${t('saveRoutine')}</button></div><p class="plan-why">${I.info}<span>${t('builderWhy')}</span></p>
      <div class="stack">${bd.plan.map(([id, sets, reps], i) => `<button class="card card-tap plan-ex" data-bd="info" data-v="${id}"><span class="pn-fig">${exThumb(id)}<i>${i + 1}</i></span><span class="grow"><b>${esc(exName(id))}</b><small>${t('g_' + STANDARDS[id][0])}</small></span><span class="sr">${sets} × ${repsLabel(id, reps)}</span></button>`).join('')}</div>`
@@ -1722,7 +1730,7 @@ function showPlan() {
   const html = `<span class="eyebrow">${t('yourPlan')}</span><h2 style="margin-top:6px">${t('planTitle')}</h2>
     <h3>${t('pqType')}</h3><div class="opts">${SPLITS.map((s) => `<button class="opt" type="button" data-act="pd" data-k="split" data-v="${s}" aria-pressed="${dr.split === s}"><span><b>${t('split_' + s)}${s === 'auto' ? ` · ${t('split_' + autoSplit(dr.days))}` : ''}</b><small>${t('splitSub_' + s)}</small></span><i class="radio"></i></button>`).join('')}</div>
     <h3>${t('pqDays')}</h3>${seg('days', [2, 3, 4, 5, 6], (v) => v)}
-    <h3>${t('pqTime')}</h3>${seg('minutes', [30, 45, 60, 75, 90], (v) => v + ' min')}
+    <h3>${t('pqTime')}</h3>${seg('minutes', [30, 45, 60, 75, 90], (v) => (v === 90 ? '90+ min' : v + ' min'))}
     <h3>${t('pqEquip')}</h3>${seg('equipment', ['gym', 'dumbbells', 'bodyweight'], (v) => t('place_' + v))}
     <div class="plan-advice">${planAdvice(dr).map((l) => `<p>${I.info}<span>${esc(l)}</span></p>`).join('')}</div>
     <h3>${t('pqPreview')}</h3>
@@ -2616,7 +2624,11 @@ document.addEventListener('click', (e) => {
     const q = b.querySelector('.quote-txt');
     if (q) { q.textContent = `“${curQuote}”`; q.classList.remove('q-in'); void q.offsetWidth; q.classList.add('q-in'); }
   }
-  else if (k === 'start') startWorkout(v);
+  else if (k === 'start') showStartSheet(v);
+  else if (k === 'start-place') { startSel.place = v; showStartSheet(startSel.dayId); }
+  else if (k === 'start-go') startFromSheet(v);
+  else if (k === 'set-step') setStep(v);
+  else if (k === 'set-save') saveSetEditor(v);
   else if (k === 'resume') openWorkout();
   else if (k === 'ex') showExercise(v);
   else if (k === 'rest') startRest(S.rest);
@@ -3442,6 +3454,112 @@ async function googleAction(k) {
       render();
     });
   }
+}
+
+// ---------- Before starting: where you train today, and the workout made for you ----------
+// The same day of your plan, rebuilt for the gym, home with dumbbells or no equipment.
+const PLACES = ['gym', 'dumbbells', 'bodyweight'];
+function dayFor(dayId, place) {
+  const base = program().days, idx = Math.max(0, base.findIndex((d) => d.id === dayId));
+  if (!place || place === S.profile.equipment) return base[idx] || nextDay();
+  const alt = makePlan({ ...S.profile, equipment: place }, S.plan, Date.now(), laggingGroup()).days;
+  return alt.find((d) => d.id === dayId) || alt[idx % alt.length] || base[idx];
+}
+let startSel = { dayId: '', place: '' };
+// What the person should lift: "60 kg", "about 22.5 kg to start", "your bodyweight".
+function weightHint(id, target) {
+  const def = EXERCISES[id], sg = suggestFor({ id, target });
+  const box = (v, sub) => `<em class="ps-w"><b>${v}</b>${sub ? `<small>${sub}</small>` : ''}</em>`;
+  if (def.bw) return box(t('psBody'), sg && sg.kind === 'reps' ? t('psReps', { r: sg.r }) : '');
+  if (!sg || !sg.w) return box(t('psFree'), '');
+  return box(`${fmtW(sg.w)} ${unit()}${def.perHand ? ' ' + t('psEach') : ''}`, sg.kind === 'start' ? t('psToStart') : sg.kind === 'up' ? t('psUp') : t('psLast'));
+}
+function showStartSheet(dayId) {
+  if (S.active) { openWorkout(); return; }
+  if (startSel.dayId !== dayId || !startSel.place) startSel = { dayId, place: S.startPlace || S.profile.equipment || 'gym' };
+  const place = startSel.place, d = dayFor(dayId, place);
+  const list = d.items.map(([id, sets, reps]) => {
+    const def = EXERCISES[id];
+    return `<div class="ps-ex"><span class="pn-fig">${exThumb(id)}</span><span class="grow"><b>${esc(exName(id))}</b><small>${t('psLine', { s: setsFor(sets), r: reps, what: def.timed ? t('sec') : 'reps' })}</small></span>${weightHint(id, reps)}</div>`;
+  }).join('');
+  openSheet(`<span class="eyebrow">${t('psEyebrow')}</span><h2 style="margin-top:6px">${esc(dayName(d))}</h2>
+    <p class="muted small">${esc(dayFocus(d))} · ${t('aboutMin', { n: d.items.length * 9 })}</p>
+    <h3>${t('psWhere')}</h3>
+    <div class="chips seg ps-places">${PLACES.map((p) => `<button class="chip" data-act="start-place" data-v="${p}" aria-pressed="${place === p}">${t('psPlace_' + p)}</button>`).join('')}</div>
+    ${place !== S.profile.equipment ? `<p class="muted small ps-note">${t('psChanged')}</p>` : ''}
+    <div class="card list-card ps-list">${list}</div>
+    <div class="ps-foot"><button class="btn btn-primary btn-block" data-act="start-go" data-v="${esc(dayId)}">${I.play}${t('psGo')}</button></div>`);
+}
+function startFromSheet(dayId) {
+  const place = startSel.place || S.profile.equipment;
+  S.startPlace = place;
+  closeSheet();
+  startWorkout(dayId, place);
+}
+
+// ---------- Simple workout screen: one line per set, tap ✓; tap the numbers to change them ----------
+const simpleMode = () => S.woSimple !== false;
+const stepW = (def) => (unit() === 'lb' ? 5 : def.perHand ? 2 : 2.5);
+function setLabel(def, w, r) {
+  if (def.bw) return def.timed ? `${r} s` : t('psRepsN', { r });
+  return w ? `${w} ${unit()} <span>×</span> ${r}` : t('setNeedW');
+}
+// The numbers a set starts with: what you wrote, else the set before it, else today's suggestion or last time.
+function simpleVals(ex, j, prev, sg) {
+  const s = ex.sets[j];
+  let w, r;
+  if (j > 0) ({ w, r } = simpleVals(ex, j - 1, prev, sg));
+  else {
+    const p = prev[0], low = String(ex.target).split('-')[0], topR = +String(ex.target).split('-').pop();
+    w = sg && sg.w ? fmtW(sg.w) : p && p.w ? fmtW(p.w) : '';
+    r = sg ? (sg.kind === 'reps' ? sg.r : sg.kind === 'up' ? sg.lo : (p ? Math.min(p.r + 1, topR || p.r + 1) : low)) : (p ? p.r : low);
+  }
+  return { w: s.w !== '' ? s.w : w, r: s.r !== '' ? s.r : r };
+}
+function setRowSimple(ex, i, j, prev, sg) {
+  const def = EXERCISES[ex.id], s = ex.sets[j], { w, r } = simpleVals(ex, j, prev, sg);
+  return `<div class="set sset ${s.done ? 'done' : ''}" data-i="${i}" data-j="${j}" data-w="${esc(w)}" data-r="${esc(r)}">
+    <span class="set-n">${j + 1}</span>
+    <button class="sval" data-wo="edit-set" aria-label="${t('setEditTitle', { n: j + 1 })}">${setLabel(def, w, r)}</button>
+    <button class="check" data-wo="check" aria-label="${t('set')} ${j + 1}" aria-pressed="${s.done}">${I.check}</button>
+  </div>`;
+}
+let setEd = null;
+function openSetEditor(i, j, thenMark) {
+  const ex = S.active.exercises[i], def = EXERCISES[ex.id], s = ex.sets[j];
+  const row = document.querySelector(`#workout .set[data-i="${i}"][data-j="${j}"]`);
+  setEd = { i, j, thenMark: !!thenMark, w: num(s.w !== '' ? s.w : (row && row.dataset.w) || ''), r: num(s.r !== '' ? s.r : (row && row.dataset.r) || '') };
+  const stepper = (k, label, v, suffix) => `<div class="stepper"><span class="lbl">${label}</span><div class="st-row"><button class="st-btn" data-act="set-step" data-v="${k}:-1" aria-label="−">${I.minus}</button><input class="st-in" id="st_${k}" type="number" inputmode="decimal" value="${v || ''}" placeholder="0"><span class="st-u">${suffix}</span><button class="st-btn" data-act="set-step" data-v="${k}:1" aria-label="+">${I.plus}</button></div></div>`;
+  openSheet(`<span class="eyebrow">${esc(exName(ex.id))}</span><h2 style="margin-top:6px">${t('setEditTitle', { n: j + 1 })}</h2>
+    ${def.bw ? '' : stepper('w', t('setWeight'), setEd.w, unit())}
+    ${stepper('r', t(def.timed ? 'setSecs' : 'setReps'), setEd.r, def.timed ? 's' : '')}
+    <button class="btn btn-primary btn-block" style="margin-top:16px" data-act="set-save" data-v="mark">${I.check}${t('setSaveDone')}</button>
+    <button class="btn btn-block" style="margin-top:8px" data-act="set-save" data-v="keep">${t('setSave')}</button>`);
+}
+function setStep(v) {
+  if (!setEd) return;
+  const [k, dir] = v.split(':'), ex = S.active.exercises[setEd.i], def = EXERCISES[ex.id];
+  const inp = $('#st_' + k);
+  const cur = num(inp ? inp.value : setEd[k]);
+  const step = k === 'w' ? stepW(def) : def.timed ? 5 : 1;
+  const next = Math.max(0, Math.round((cur + step * +dir) * 100) / 100);
+  if (inp) inp.value = next || '';
+}
+function saveSetEditor(mode) {
+  if (!setEd) return;
+  const { i, j } = setEd, ex = S.active.exercises[i], def = EXERCISES[ex.id], s = ex.sets[j];
+  const w = $('#st_w') ? num($('#st_w').value) : 0, r = num($('#st_r').value);
+  if (!(r > 0) || (!def.bw && !(w > 0))) { toast(t(def.bw ? 'enterReps' : 'enterBoth')); return; }
+  if (!def.bw) s.w = String(w);
+  s.r = String(r);
+  save();
+  closeSheet();
+  renderWorkout();
+  if (mode === 'mark' && !s.done) {
+    const b = document.querySelector(`#workout .set[data-i="${i}"][data-j="${j}"] [data-wo="check"]`);
+    if (b) b.click();
+  }
+  setEd = null;
 }
 
 // ---------- Training reminders ----------
