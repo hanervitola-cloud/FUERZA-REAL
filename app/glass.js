@@ -56,27 +56,37 @@ export function placeLens(instant) {
   L.style.translate = `${cur.offsetLeft + 4}px 0`;
   if (L.classList.contains('no-anim')) { void L.offsetWidth; L.classList.remove('no-anim'); }
 }
+// Sizes are read once when the finger lands, so following it never forces the page to re-measure.
+let geo = null, raf = 0, pendX = 0, underNow = null;
+function measure() {
+  const L = lensEl(), r = bar.getBoundingClientRect();
+  geo = { left: r.left, width: r.width, w: L ? L.offsetWidth : 60,
+    tabs: [...bar.querySelectorAll('.tab')].map((b) => { const q = b.getBoundingClientRect(); return { b, c: q.left + q.width / 2 }; }) };
+}
 function lensTo(clientX) {
   const L = lensEl();
-  if (!L) return;
-  const r = bar.getBoundingClientRect(), w = L.offsetWidth;
+  if (!L || !geo) return;
   L.style.opacity = '1';
-  L.style.translate = `${Math.max(4, Math.min(r.width - w - 4, clientX - r.left - w / 2))}px 0`;
+  L.style.translate = `${Math.max(4, Math.min(geo.width - geo.w - 4, clientX - geo.left - geo.w / 2))}px 0`;
 }
 function tabAt(clientX) {
+  if (!geo) measure();
   let best = null, bd = Infinity;
-  for (const b of bar.querySelectorAll('.tab')) {
-    const r = b.getBoundingClientRect(), d = Math.abs(clientX - (r.left + r.width / 2));
-    if (d < bd) { bd = d; best = b; }
-  }
+  for (const { b, c } of geo.tabs) { const d = Math.abs(clientX - c); if (d < bd) { bd = d; best = b; } }
   return best;
 }
-function markUnder(t) { for (const b of bar.querySelectorAll('.tab')) b.classList.toggle('under', b === t); }
+function markUnder(t) {
+  if (t === underNow) return;
+  if (underNow) underNow.classList.remove('under');
+  if (t) t.classList.add('under');
+  underNow = t;
+}
 function tabsDown(e) {
   const b = e.target.closest('.tab');
   if (!b || b.classList.contains('tab-main') || e.button > 0 || !lensEl()) return;
   drag = { id: e.pointerId, x0: e.clientX, moved: false };
   try { bar.setPointerCapture(e.pointerId); } catch (err) { /* fine without it */ }
+  measure();
   bar.classList.add('touching');
   const r = b.getBoundingClientRect();
   lensTo(r.left + r.width / 2);
@@ -85,17 +95,18 @@ function tabsDown(e) {
 function tabsMove(e) {
   if (!drag || e.pointerId !== drag.id) return;
   if (!drag.moved && Math.abs(e.clientX - drag.x0) < 6) return;
-  drag.moved = true;
-  bar.classList.add('dragging');
-  lensTo(e.clientX);
-  markUnder(tabAt(e.clientX));
+  if (!drag.moved) { drag.moved = true; bar.classList.add('dragging'); }
+  pendX = e.clientX;
+  if (!raf) raf = requestAnimationFrame(() => { raf = 0; if (!drag) return; lensTo(pendX); markUnder(tabAt(pendX)); });
 }
 function tabsUp(e, cancel) {
   if (!drag || e.pointerId !== drag.id) return;
   drag = null;
+  cancelAnimationFrame(raf); raf = 0;
+  const t = cancel ? null : tabAt(e.clientX);
   bar.classList.remove('touching', 'dragging');
   markUnder(null);
-  const t = cancel ? null : tabAt(e.clientX);
+  geo = null;
   handledAt = Date.now();
   if (t) t.click(); // the usual navigation
   placeLens();
