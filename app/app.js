@@ -537,7 +537,7 @@ function render() {
   const from = order.indexOf(tabOf(lastView)), to = order.indexOf(tabOf(current));
   const dir = from < 0 || to < 0 ? 0 : Math.sign(to - from);
   lastView = current;
-  $('#main').innerHTML = `<div class="view v-${current}${fresh ? ' enter' : ''}" style="--dx:${dir * 26}px;--dy:${dir ? 0 : 10}px">${VIEWS[current]()}</div>`;
+  $('#main').innerHTML = `<div class="view v-${current}${fresh ? ' enter' : ''}" style="--dx:${dir * 18}px;--dy:${dir ? 0 : 10}px">${VIEWS[current]()}</div>`;
   window.scrollTo(0, 0);
   if (current === 'rank' && progTab === 'body') loadPhotos();
   if (current === 'friends' || (current === 'vs' && vsTab === 'friends')) loadFriends();

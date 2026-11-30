@@ -1873,6 +1873,10 @@ body::before{display:block;content:'';position:fixed;inset:0;z-index:-1;pointer-
 /* Glass headers */
 .wo-head{background:var(--lg-bar);-webkit-backdrop-filter:blur(26px) saturate(190%);backdrop-filter:blur(26px) saturate(190%);margin:0 -16px;padding-left:16px;padding-right:16px;box-shadow:inset 0 -.5px 0 var(--lg-rim-2)}
 .chat-bar,.coach-top{background:var(--lg-bar);-webkit-backdrop-filter:blur(26px) saturate(190%);backdrop-filter:blur(26px) saturate(190%)}
+/* Nothing may stick out sideways: on Android a page that is even a little wider than the screen
+   gets a bigger "page area", and then the tab bar ends up pushed off the bottom and right edges. */
+html{overflow-x:hidden}
+@supports (overflow:clip){html,body{overflow-x:clip}}
 /* Screens glide in from the side of the tab you came from */
 .view:not(.enter){animation:none}
 .view.enter{animation:viewGlide .4s var(--ease-out) both}
